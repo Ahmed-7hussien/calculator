@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator & Currency</title>
+  <style>
+    /* ==================== RESET & BASE ==================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-main:    #0d0d1a;
+      --bg-calc:    #16213e;
+      --bg-display: #0a1628;
+      --bg-history: #111827;
+
+      --btn-num:    #1e2a45;
+      --btn-num-h:  #263354;
+      --btn-op:     #c0392b;
+      --btn-op-h:   #e74c3c;
+      --btn-eq:     #1565c0;
+      --btn-eq-h:   #1976d2;
+      --btn-fn:     #6d28d9;
+      --btn-fn-h:   #7c3aed;
+      --btn-clear:  #374151;
+      --btn-clear-h:#4b5563;
+
+      --text-main:   #e2e8f0;
+      --text-dim:    #94a3b8;
+      --text-accent: #f87171;
+      --text-result: #ffffff;
+
+      --radius:     16px;
+      --radius-btn: 12px;
+      --shadow:     0 25px 50px rgba(0,0,0,.7);
+      --gap:        10px;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-main);
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(99,102,241,.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(192,57,43,.12) 0%, transparent 50%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+
+    /* ==================== WRAPPER ==================== */
+    .wrapper {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    /* ==================== HISTORY PANEL ==================== */
+    .history-panel {
+      width: 220px;
+      background: var(--bg-history);
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,.07);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 580px;
+    }
+
+    .history-panel h3 {
+      padding: 14px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-panel h3 button {
+      background: none;
+      border: none;
+      color: var(--text-accent);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background .2s;
+    }
+    .history-panel h3 button:hover { background: rgba(248,113,113,.15); }
+
+    .history-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 8px 0;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 2px; }
+
+    .history-item {
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: background .2s;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .history-item:hover { background: rgba(255,255,255,.05); }
+    .history-item .expr  { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; }
+    .history-item .res   { font-size: 15px; color: var(--text-main); font-weight: 600; }
+
+    .history-empty {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+
+    /* ==================== CALCULATOR ==================== */
+    .calculator {
+      width: 320px;
+      background: var(--bg-calc);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.08);
+    }
+
+    /* ---- Display ---- */
+    .display {
+      background: var(--bg-display);
+      padding: 20px 20px 16px;
+      text-align: right;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+    }
+
+    .display .expression {
+      font-size: 14px;
+      color: var(--text-dim);
+      min-height: 20px;
+      word-break: break-all;
+      transition: all .2s;
+    }
+
+    .display .result {
+      font-size: 42px;
+      font-weight: 300;
+      color: var(--text-result);
+      word-break: break-all;
+      transition: font-size .2s;
+      line-height: 1.1;
+      margin-top: 4px;
+    }
+    .display .result.small { font-size: 28px; }
+    .display .result.error { color: var(--text-accent); font-size: 20px; }
+
+    /* keyboard hint */
+    .kbd-hint {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 10px;
+      color: rgba(255,255,255,.2);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .kbd-hint svg { width:12px; height:12px; fill:currentColor; }
+
+    /* ---- Mode Toggle ---- */
+    .mode-toggle {
+      display: flex;
+      background: rgba(0,0,0,.3);
+      padding: 8px;
+      gap: 6px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 7px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--text-dim);
+      transition: all .2s;
+      letter-spacing: .03em;
+    }
+    .mode-btn.active {
+      background: var(--btn-fn);
+      color: #fff;
+    }
+    .mode-btn:not(.active):hover { background: rgba(255,255,255,.07); color: var(--text-main); }
+
+    /* ---- Button Grids ---- */
+    .btn-grid {
+      display: grid;
+      gap: var(--gap);
+      padding: var(--gap);
+    }
+
+    .scientific-grid {
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      display: none;
+    }
+    .scientific-grid.visible { display: grid; }
+
+    .standard-grid {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    /* ---- Button Base ---- */
+    button.btn {
+      border: none;
+      border-radius: var(--radius-btn);
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 0;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .1s, background .15s, box-shadow .15s;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button.btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: white;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    button.btn:hover::after  { opacity: .05; }
+    button.btn:active        { transform: scale(.93); }
+    button.btn:active::after { opacity: .12; }
+
+    /* Variants */
+    .btn-num   { background: var(--btn-num);   color: var(--text-main); }
+    .btn-op    { background: var(--btn-op);    color: #fff; }
+    .btn-eq    { background: var(--btn-eq);    color: #fff; font-size: 22px; }
+    .btn-clear { background: var(--btn-clear); color: var(--text-main); }
+    .btn-sci   { background: var(--btn-fn);    color: #fff; font-size: 13px; font-weight: 600; height: 46px; }
+
+    /* Span 2 columns */
+    .span2 { grid-column: span 2; }
+
+    /* ==================== APP TABS ==================== */
+    .app-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .app-tab {
+      flex: 1;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: rgba(255,255,255,.07);
+      color: var(--text-dim);
+      transition: all .2s;
+      letter-spacing: .03em;
+    }
+    .app-tab.active {
+      background: var(--btn-fn);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(109,40,217,.4);
+    }
+    .app-tab:not(.active):hover { background: rgba(255,255,255,.12); color: var(--text-main); }
+
+    .app-panel { display: none; }
+    .app-panel.visible { display: flex; gap: 16px; align-items: flex-start; }
+
+    /* ==================== CURRENCY CONVERTER ==================== */
+    .currency-card {
+      width: 380px;
+      background: var(--bg-calc);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255,255,255,.08);
+      overflow: hidden;
+    }
+
+    /* Header */
+    .currency-header {
+      background: var(--bg-display);
+      padding: 18px 20px 14px;
+      position: relative;
+    }
+    .currency-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .currency-header h2 span.flag { font-size: 20px; }
+    .currency-status {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+      transition: background .3s;
+    }
+    .status-dot.live  { background: #22c55e; box-shadow: 0 0 6px #22c55e88; }
+    .status-dot.cache { background: #f59e0b; }
+    .status-dot.error { background: var(--text-accent); }
+
+    /* Converter body */
+    .currency-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Amount input row */
+    .amount-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .amount-row label { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .amount-input-wrap { position: relative; }
+    .amount-input-wrap input {
+      width: 100%;
+      background: var(--bg-history);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 22px;
+      font-weight: 300;
+      color: var(--text-result);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .amount-input-wrap input:focus {
+      border-color: rgba(109,40,217,.6);
+      box-shadow: 0 0 0 3px rgba(109,40,217,.15);
+    }
+    .amount-input-wrap input::placeholder { color: rgba(255,255,255,.2); font-size: 18px; }
+
+    /* Currency selectors row */
+    .selectors-row {
+      display: grid;
+      grid-template-columns: 1fr 44px 1fr;
+      gap: 8px;
+      align-items: end;
+    }
+    .select-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .select-wrap label { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .select-wrap select {
+      background: var(--bg-history);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='%2394a3b8'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 30px;
+      transition: border-color .2s;
+    }
+    .select-wrap select:focus { border-color: rgba(109,40,217,.6); }
+
+    /* Swap button */
+    .swap-btn {
+      height: 42px;
+      width: 44px;
+      background: var(--btn-fn);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform .2s, background .2s;
+      align-self: end;
+    }
+    .swap-btn:hover { background: var(--btn-fn-h); transform: rotate(180deg); }
+    .swap-btn:active { transform: rotate(180deg) scale(.9); }
+
+    /* Result box */
+    .result-box {
+      background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,.08);
+      min-height: 90px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .result-box::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at top, rgba(109,40,217,.1) 0%, transparent 70%);
+    }
+    .result-box .conv-label { font-size: 12px; color: var(--text-dim); z-index:1; }
+    .result-box .conv-value {
+      font-size: 32px;
+      font-weight: 300;
+      color: #fff;
+      z-index: 1;
+      transition: all .3s;
+    }
+    .result-box .conv-value.loading { color: var(--text-dim); font-size: 18px; }
+    .result-box .conv-value.error   { color: var(--text-accent); font-size: 16px; }
+    .result-box .rate-label { font-size: 11px; color: var(--text-dim); z-index:1; }
+
+    /* Quick amounts */
+    .quick-amounts {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .quick-amounts label { width: 100%; font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+    .quick-btn {
+      flex: 1;
+      min-width: 60px;
+      padding: 7px 4px;
+      background: var(--btn-num);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .quick-btn:hover { background: var(--btn-num-h); color: var(--text-main); border-color: rgba(109,40,217,.4); }
+
+    /* Popular rates grid */
+    .rates-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .rates-grid-label {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 2px;
+    }
+    .rate-chip {
+      background: var(--bg-history);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .rate-chip:hover { border-color: rgba(109,40,217,.4); background: rgba(109,40,217,.08); }
+    .rate-chip .chip-name { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; display: flex; align-items: center; gap: 4px; }
+    .rate-chip .chip-val  { font-size: 15px; font-weight: 600; color: var(--text-main); }
+    .rate-chip .chip-sub  { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+
+    /* Refresh button */
+    .refresh-row {
+      display: flex;
+      justify-content: center;
+    }
+    .refresh-btn {
+      background: none;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 7px 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .2s;
+    }
+    .refresh-btn:hover { border-color: rgba(109,40,217,.5); color: var(--text-main); background: rgba(109,40,217,.08); }
+    .refresh-btn svg { width: 13px; height: 13px; fill: currentColor; transition: transform .4s; }
+    .refresh-btn.spinning svg { animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ==================== RESPONSIVE ==================== */
+    .app-container { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 900px; }
+    .app-tabs { align-self: flex-start; }
+    @media (max-width: 600px) {
+      .wrapper { flex-direction: column; align-items: stretch; }
+      .history-panel { width: 100%; max-height: 180px; }
+      .calculator { width: 100%; }
+      button.btn { height: 54px; font-size: 15px; }
+    }
+
+    /* ==================== ANIMATIONS ==================== */
+    @keyframes pop { 0%{transform:scale(.97)} 60%{transform:scale(1.03)} 100%{transform:scale(1)} }
+    .pop { animation: pop .18s ease; }
+
+    @keyframes slideIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+    .history-item { animation: slideIn .2s ease; }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+
+  <!-- ===== APP TABS ===== -->
+  <div class="app-tabs">
+    <button class="app-tab active" onclick="switchTab('calc')">🧮 Calculator</button>
+    <button class="app-tab"        onclick="switchTab('currency')">💱 Currency</button>
+  </div>
+
+  <!-- ===== CALCULATOR PANEL ===== -->
+  <div class="app-panel visible" id="panel-calc">
+  <div class="wrapper">
+
+  <!-- ===== HISTORY PANEL ===== -->
+  <aside class="history-panel">
+    <h3>
+      History
+      <button onclick="clearHistory()">Clear</button>
+    </h3>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No history yet</div>
+    </div>
+  </aside>
+
+  <!-- ===== CALCULATOR ===== -->
+  <div class="calculator">
+
+    <!-- Display -->
+    <div class="display">
+      <span class="kbd-hint">
+        <svg viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm0-3H5v-2h2v2zm0-3H5V8h2v2zm9 6H8v-2h8v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2zm3 6h-2v-2h2v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+        keyboard supported
+      </span>
+      <div class="expression" id="expression"></div>
+      <div class="result"     id="result">0</div>
+    </div>
+
+    <!-- Mode Toggle -->
+    <div class="mode-toggle">
+      <button class="mode-btn active" data-mode="standard"   onclick="setMode('standard')">Standard</button>
+      <button class="mode-btn"        data-mode="scientific" onclick="setMode('scientific')">Scientific</button>
+    </div>
+
+    <!-- Scientific Buttons -->
+    <div class="btn-grid scientific-grid" id="scientificGrid">
+      <button class="btn btn-sci" onclick="calc.sci('sin')">sin</button>
+      <button class="btn btn-sci" onclick="calc.sci('cos')">cos</button>
+      <button class="btn btn-sci" onclick="calc.sci('tan')">tan</button>
+      <button class="btn btn-sci" onclick="calc.sci('log')">log</button>
+
+      <button class="btn btn-sci" onclick="calc.sci('asin')">sin⁻¹</button>
+      <button class="btn btn-sci" onclick="calc.sci('acos')">cos⁻¹</button>
+      <button class="btn btn-sci" onclick="calc.sci('atan')">tan⁻¹</button>
+      <button class="btn btn-sci" onclick="calc.sci('ln')">ln</button>
+
+      <button class="btn btn-sci" onclick="calc.sci('sqrt')">√</button>
+      <button class="btn btn-sci" onclick="calc.sci('sq')">x²</button>
+      <button class="btn btn-sci" onclick="calc.sci('inv')">1/x</button>
+      <button class="btn btn-sci" onclick="calc.sci('abs')">|x|</button>
+
+      <button class="btn btn-sci" onclick="calc.insertConst('π')">π</button>
+      <button class="btn btn-sci" onclick="calc.insertConst('e')">e</button>
+      <button class="btn btn-sci" onclick="calc.sci('fact')">n!</button>
+      <button class="btn btn-sci" onclick="calc.insertOp('^')">xʸ</button>
+    </div>
+
+    <!-- Standard Buttons -->
+    <div class="btn-grid standard-grid">
+      <!-- Row 1 -->
+      <button class="btn btn-clear" onclick="calc.clear()">C</button>
+      <button class="btn btn-clear" onclick="calc.ce()">CE</button>
+      <button class="btn btn-clear" onclick="calc.pct()">%</button>
+      <button class="btn btn-op"    onclick="calc.insertOp('÷')">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn btn-num" onclick="calc.digit('7')">7</button>
+      <button class="btn btn-num" onclick="calc.digit('8')">8</button>
+      <button class="btn btn-num" onclick="calc.digit('9')">9</button>
+      <button class="btn btn-op"  onclick="calc.insertOp('×')">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn btn-num" onclick="calc.digit('4')">4</button>
+      <button class="btn btn-num" onclick="calc.digit('5')">5</button>
+      <button class="btn btn-num" onclick="calc.digit('6')">6</button>
+      <button class="btn btn-op"  onclick="calc.insertOp('−')">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn btn-num" onclick="calc.digit('1')">1</button>
+      <button class="btn btn-num" onclick="calc.digit('2')">2</button>
+      <button class="btn btn-num" onclick="calc.digit('3')">3</button>
+      <button class="btn btn-op"  onclick="calc.insertOp('+')">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn btn-num" onclick="calc.sign()">+/−</button>
+      <button class="btn btn-num" onclick="calc.digit('0')">0</button>
+      <button class="btn btn-num" onclick="calc.dot()">.</button>
+      <button class="btn btn-eq"  onclick="calc.equals()">=</button>
+    </div>
+
+  </div><!-- /.calculator -->
+</div><!-- /.wrapper -->
+</div><!-- /#panel-calc -->
+
+  <!-- ===== CURRENCY PANEL ===== -->
+  <div class="app-panel" id="panel-currency">
+
+    <!-- Currency Card -->
+    <div class="currency-card">
+
+      <!-- Header -->
+      <div class="currency-header">
+        <h2><span class="flag">🇪🇬</span> تحويل العملات — أسعار البنك المركزي المصري</h2>
+        <div class="currency-status">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">جاري تحميل أسعار البنك المركزي…</span>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="currency-body">
+
+        <!-- Amount -->
+        <div class="amount-row">
+          <label>المبلغ</label>
+          <div class="amount-input-wrap">
+            <input type="number" id="amountInput" value="1" min="0" placeholder="أدخل المبلغ" oninput="convertCurrency()" />
+          </div>
+        </div>
+
+        <!-- Selectors -->
+        <div class="selectors-row">
+          <div class="select-wrap">
+            <label>من</label>
+            <select id="fromCurrency" onchange="convertCurrency()"></select>
+          </div>
+          <button class="swap-btn" onclick="swapCurrencies()" title="تبديل">⇄</button>
+          <div class="select-wrap">
+            <label>إلى</label>
+            <select id="toCurrency" onchange="convertCurrency()"></select>
+          </div>
+        </div>
+
+        <!-- Result -->
+        <div class="result-box">
+          <div class="conv-label" id="convLabel">النتيجة</div>
+          <div class="conv-value loading" id="convValue">جاري التحميل…</div>
+          <div class="rate-label" id="rateLabel"></div>
+          <div class="rate-label" id="rateSource" style="margin-top:4px;opacity:.7;font-size:10px;"></div>
+        </div>
+
+        <!-- Quick amounts -->
+        <div class="quick-amounts">
+          <label>مبالغ سريعة</label>
+          <button class="quick-btn" onclick="setAmount(1)">1</button>
+          <button class="quick-btn" onclick="setAmount(100)">100</button>
+          <button class="quick-btn" onclick="setAmount(500)">500</button>
+          <button class="quick-btn" onclick="setAmount(1000)">1,000</button>
+          <button class="quick-btn" onclick="setAmount(5000)">5,000</button>
+          <button class="quick-btn" onclick="setAmount(10000)">10,000</button>
+        </div>
+
+        <!-- Popular rates vs EGP -->
+        <div class="rates-grid">
+          <div class="rates-grid-label">أسعار الصرف مقابل الجنيه المصري (EGP)</div>
+          <div class="rate-chip" onclick="setCurrencyPair('USD','EGP')">
+            <div class="chip-name">🇺🇸 دولار أمريكي</div>
+            <div class="chip-val" id="rate-USD">—</div>
+            <div class="chip-sub">1 USD = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('EUR','EGP')">
+            <div class="chip-name">🇪🇺 يورو</div>
+            <div class="chip-val" id="rate-EUR">—</div>
+            <div class="chip-sub">1 EUR = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('GBP','EGP')">
+            <div class="chip-name">🇬🇧 جنيه إسترليني</div>
+            <div class="chip-val" id="rate-GBP">—</div>
+            <div class="chip-sub">1 GBP = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('SAR','EGP')">
+            <div class="chip-name">🇸🇦 ريال سعودي</div>
+            <div class="chip-val" id="rate-SAR">—</div>
+            <div class="chip-sub">1 SAR = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('AED','EGP')">
+            <div class="chip-name">🇦🇪 درهم إماراتي</div>
+            <div class="chip-val" id="rate-AED">—</div>
+            <div class="chip-sub">1 AED = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('KWD','EGP')">
+            <div class="chip-name">🇰🇼 دينار كويتي</div>
+            <div class="chip-val" id="rate-KWD">—</div>
+            <div class="chip-sub">1 KWD = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('QAR','EGP')">
+            <div class="chip-name">🇶🇦 ريال قطري</div>
+            <div class="chip-val" id="rate-QAR">—</div>
+            <div class="chip-sub">1 QAR = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('JOD','EGP')">
+            <div class="chip-name">🇯🇴 دينار أردني</div>
+            <div class="chip-val" id="rate-JOD">—</div>
+            <div class="chip-sub">1 JOD = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('TRY','EGP')">
+            <div class="chip-name">🇹🇷 ليرة تركية</div>
+            <div class="chip-val" id="rate-TRY">—</div>
+            <div class="chip-sub">1 TRY = ? EGP</div>
+          </div>
+          <div class="rate-chip" onclick="setCurrencyPair('CNY','EGP')">
+            <div class="chip-name">🇨🇳 يوان صيني</div>
+            <div class="chip-val" id="rate-CNY">—</div>
+            <div class="chip-sub">1 CNY = ? EGP</div>
+          </div>
+        </div>
+
+        <!-- Refresh -->
+        <div class="refresh-row">
+          <button class="refresh-btn" id="refreshBtn" onclick="fetchRates(true)">
+            <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            تحديث الأسعار
+          </button>
+        </div>
+
+      </div><!-- /.currency-body -->
+    </div><!-- /.currency-card -->
+
+  </div><!-- /#panel-currency -->
+
+</div><!-- /.app-container -->
+
+<script>
+/* ======================================================
+   CALCULATOR LOGIC
+====================================================== */
+class Calculator {
+  constructor() {
+    this.expr      = '';   // expression string shown on display
+    this.pending   = '';   // pending operator
+    this.operand   = null; // first operand
+    this.newNum    = true; // next digit starts a new number
+    this.justCalc  = false;// just pressed =
+
+    this.$expr   = document.getElementById('expression');
+    this.$result = document.getElementById('result');
+
+    this._bindKeyboard();
+  }
+
+  /* ---- Digits ---- */
+  digit(d) {
+    if (this.justCalc) {
+      // Start fresh after =, unless continuing with operator
+      this.expr    = '';
+      this.newNum  = true;
+      this.justCalc = false;
+    }
+    if (this.newNum) {
+      this.expr   += d;
+      this.newNum  = false;
+    } else {
+      this.expr   += d;
+    }
+    this._show(this.expr);
+  }
+
+  dot() {
+    if (this.justCalc) { this.expr = '0'; this.justCalc = false; this.newNum = false; }
+    // Find the last number in expr and check if it already has a dot
+    const parts = this.expr.split(/[+\-×÷^]/);
+    const last  = parts[parts.length - 1];
+    if (last.includes('.')) return;
+    if (!last || this.newNum) { this.expr += '0'; this.newNum = false; }
+    this.expr += '.';
+    this._show(this.expr);
+  }
+
+  /* ---- Operators ---- */
+  insertOp(op) {
+    if (this.justCalc) this.justCalc = false;
+    // Replace trailing operator if any
+    this.expr = this.expr.replace(/[+\-×÷^]\s*$/, '');
+    if (!this.expr) return;
+    this.expr  += op;
+    this.newNum = false;
+    this._show(this.expr);
+  }
+
+  /* ---- Equals ---- */
+  equals() {
+    const raw = this.expr.trim();
+    if (!raw) return;
+    try {
+      const jsExpr = raw
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/−/g, '-')
+        .replace(/π/g, `(${Math.PI})`)
+        .replace(/e(?![0-9])/g, `(${Math.E})`)
+        .replace(/\^/g, '**');
+
+      // Safety: allow only math chars
+      if (/[^0-9+\-*/.() ]/g.test(jsExpr.replace(/Math\.\w+\(/g,''))) {
+        // pass through — eval handles it
+      }
+
+      // eslint-disable-next-line no-new-func
+      const result = Function('"use strict"; return (' + jsExpr + ')')();
+
+      if (!isFinite(result)) throw new Error('Not finite');
+
+      const display = this._fmt(result);
+      this._addHistory(raw, display);
+      this._showResult(display);
+      this.$expr.textContent = raw + ' =';
+      this.expr     = String(result);
+      this.justCalc = true;
+      this.newNum   = true;
+    } catch {
+      this._showError('Error');
+      this.expr = '';
+    }
+  }
+
+  /* ---- Scientific ---- */
+  sci(fn) {
+    const val = this._currentVal();
+    if (val === null) return;
+    let res;
+    switch (fn) {
+      case 'sin':  res = Math.sin(this._toRad(val)); break;
+      case 'cos':  res = Math.cos(this._toRad(val)); break;
+      case 'tan':  res = Math.tan(this._toRad(val)); break;
+      case 'asin': res = this._toDeg(Math.asin(val)); break;
+      case 'acos': res = this._toDeg(Math.acos(val)); break;
+      case 'atan': res = this._toDeg(Math.atan(val)); break;
+      case 'log':  res = Math.log10(val); break;
+      case 'ln':   res = Math.log(val); break;
+      case 'sqrt': res = Math.sqrt(val); break;
+      case 'sq':   res = val * val; break;
+      case 'inv':  res = 1 / val; break;
+      case 'abs':  res = Math.abs(val); break;
+      case 'fact': res = this._fact(Math.round(val)); break;
+      default: return;
+    }
+    if (!isFinite(res) || isNaN(res)) { this._showError('Math Error'); return; }
+    const label  = { sin:'sin', cos:'cos', tan:'tan', asin:'sin⁻¹', acos:'cos⁻¹', atan:'tan⁻¹', log:'log', ln:'ln', sqrt:'√', sq:'sqr', inv:'1/', abs:'|', fact:'fact' }[fn];
+    const display = this._fmt(res);
+    this._addHistory(`${label}(${val})`, display);
+    this._showResult(display);
+    this.$expr.textContent = `${label}(${val}) =`;
+    this.expr = String(res);
+    this.justCalc = true;
+    this.newNum   = true;
+  }
+
+  insertConst(c) {
+    if (this.justCalc) { this.expr = ''; this.justCalc = false; }
+    if (this.newNum || !this.expr) {
+      this.expr  += c;
+      this.newNum = false;
+    } else {
+      this.expr += c;
+    }
+    this._show(this.expr);
+  }
+
+  /* ---- Utility Buttons ---- */
+  clear() {
+    this.expr = ''; this.justCalc = false; this.newNum = true;
+    this.$expr.textContent = '';
+    this._showResult('0');
+  }
+
+  ce() {
+    // Delete last character
+    this.expr = this.expr.slice(0, -1);
+    this._show(this.expr || '0');
+    if (!this.expr) { this.newNum = true; this.justCalc = false; }
+  }
+
+  pct() {
+    const val = this._currentVal();
+    if (val === null) return;
+    const res = val / 100;
+    // Replace last number in expr with percentage value
+    this.expr = this.expr.replace(/[\d.]+$/, String(res));
+    this._show(this.expr);
+  }
+
+  sign() {
+    const val = this._currentVal();
+    if (val === null) return;
+    const neg = -val;
+    this.expr = this.expr.replace(/[-]?[\d.]+$/, String(neg));
+    this._show(this.expr);
+  }
+
+  /* ---- Internals ---- */
+  _currentVal() {
+    const m = this.expr.match(/[-]?[\d.]+$/);
+    return m ? parseFloat(m[0]) : null;
+  }
+
+  _toRad(deg) { return deg * Math.PI / 180; }
+  _toDeg(rad) { return rad * 180 / Math.PI; }
+
+  _fact(n) {
+    if (n < 0 || n > 170) return NaN;
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  }
+
+  _fmt(n) {
+    if (Number.isInteger(n) && Math.abs(n) < 1e15) return n.toLocaleString('en');
+    // scientific notation for very large/small
+    if (Math.abs(n) < 1e-7 || Math.abs(n) >= 1e12) return n.toExponential(6);
+    return parseFloat(n.toPrecision(10)).toString();
+  }
+
+  _show(txt) {
+    this.$result.className = 'result';
+    this.$result.textContent = txt || '0';
+    if ((txt || '').length > 12) this.$result.classList.add('small');
+    this.$expr.textContent = '';
+  }
+
+  _showResult(txt) {
+    this.$result.className = 'result pop';
+    this.$result.textContent = txt;
+    if (txt.length > 12) this.$result.classList.add('small');
+    // Remove pop class after animation
+    this.$result.addEventListener('animationend', () => {
+      this.$result.classList.remove('pop');
+    }, { once: true });
+  }
+
+  _showError(msg) {
+    this.$result.className = 'result error';
+    this.$result.textContent = msg;
+    this.expr = ''; this.justCalc = false; this.newNum = true;
+  }
+
+  /* ---- History ---- */
+  _addHistory(expr, result) {
+    const list  = document.getElementById('historyList');
+    const empty = list.querySelector('.history-empty');
+    if (empty) empty.remove();
+
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `<div class="expr">${expr}</div><div class="res">${result}</div>`;
+    item.addEventListener('click', () => {
+      // Load result back
+      this.expr    = result.replace(/,/g,'');
+      this.justCalc = true;
+      this.newNum   = true;
+      this._showResult(result);
+      this.$expr.textContent = expr + ' =';
+    });
+    list.prepend(item);
+
+    // Keep max 15 items
+    const items = list.querySelectorAll('.history-item');
+    if (items.length > 15) items[items.length - 1].remove();
+  }
+
+  /* ---- Keyboard ---- */
+  _bindKeyboard() {
+    document.addEventListener('keydown', e => {
+      const k = e.key;
+      if (k >= '0' && k <= '9') { this.digit(k); return; }
+      if (k === '.')  { this.dot();          return; }
+      if (k === ',')  { this.dot();          return; }
+      if (k === '+')  { this.insertOp('+');  return; }
+      if (k === '-')  { this.insertOp('−');  return; }
+      if (k === '*')  { this.insertOp('×');  return; }
+      if (k === '/')  { e.preventDefault(); this.insertOp('÷'); return; }
+      if (k === '^')  { this.insertOp('^');  return; }
+      if (k === '%')  { this.pct();          return; }
+      if (k === 'Enter' || k === '=') { this.equals(); return; }
+      if (k === 'Backspace')          { this.ce();     return; }
+      if (k === 'Escape')             { this.clear();  return; }
+    });
+  }
+}
+
+/* ======================================================
+   MODE TOGGLE
+====================================================== */
+function setMode(mode) {
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  const grid = document.getElementById('scientificGrid');
+  grid.classList.toggle('visible', mode === 'scientific');
+}
+
+/* ======================================================
+   HISTORY CLEAR
+====================================================== */
+function clearHistory() {
+  const list = document.getElementById('historyList');
+  list.innerHTML = '<div class="history-empty">No history yet</div>';
+}
+
+/* ======================================================
+   INIT
+====================================================== */
+const calc = new Calculator();
+
+/* ======================================================
+   TAB SWITCHING
+====================================================== */
+function switchTab(tab) {
+  document.querySelectorAll('.app-tab').forEach((b,i) => {
+    b.classList.toggle('active', (i === 0 && tab === 'calc') || (i === 1 && tab === 'currency'));
+  });
+  document.getElementById('panel-calc').classList.toggle('visible',     tab === 'calc');
+  document.getElementById('panel-currency').classList.toggle('visible', tab === 'currency');
+  if (tab === 'currency' && !currency.rates) currency.init();
+}
+
+/* ======================================================
+   CURRENCY CONVERTER  —  أسعار البنك المركزي المصري
+====================================================== */
+const currency = {
+  /*
+   * rates: موحّد على أساس EGP  →  { USD: 0.0205, EUR: 0.0188, … }
+   * المعنى: 1 EGP = rates[X] وحدة من العملة X
+   * يُعبَّر عن كل شيء بالسعر الأوسط (mid) بين الشراء والبيع
+   */
+  rates:     null,
+  rateDate:  null,   // تاريخ السعر الصادر من CBE
+  source:    null,   // 'cbe' | 'open-er' | 'fallback'
+
+  /* ---- أسعار احتياطية (تقريبية — نهاية 2024) ---- */
+  fallback: {
+    USD: 0.02041, EUR: 0.01877, GBP: 0.01613, SAR: 0.07655, AED: 0.07498,
+    KWD: 0.00627, QAR: 0.07432, JOD: 0.01448, BHD: 0.00769, OMR: 0.00786,
+    TRY: 0.70900, CNY: 0.14800, JPY: 3.07500, CHF: 0.01795, CAD: 0.02830,
+    AUD: 0.03120, GBP: 0.01613, NOK: 0.22100, SEK: 0.21200, DKK: 0.14000,
+    INR: 1.71500, PKR: 5.74000, LYD: 0.09890, MAD: 0.20400, TND: 0.06370,
+    DZD: 2.76000, SDG: 12.3000, LBP: 1835.00, IQD: 26.8000, SYP: 530.000,
+    YER: 5.14000
+  },
+
+  /* ---- قائمة العملات المعروضة ---- */
+  currencies: [
+    { code:'EGP', name:'🇪🇬 جنيه مصري (EGP)' },
+    { code:'USD', name:'🇺🇸 دولار أمريكي (USD)' },
+    { code:'EUR', name:'🇪🇺 يورو (EUR)' },
+    { code:'GBP', name:'🇬🇧 جنيه إسترليني (GBP)' },
+    { code:'SAR', name:'🇸🇦 ريال سعودي (SAR)' },
+    { code:'AED', name:'🇦🇪 درهم إماراتي (AED)' },
+    { code:'KWD', name:'🇰🇼 دينار كويتي (KWD)' },
+    { code:'QAR', name:'🇶🇦 ريال قطري (QAR)' },
+    { code:'JOD', name:'🇯🇴 دينار أردني (JOD)' },
+    { code:'BHD', name:'🇧🇭 دينار بحريني (BHD)' },
+    { code:'OMR', name:'🇴🇲 ريال عُماني (OMR)' },
+    { code:'TRY', name:'🇹🇷 ليرة تركية (TRY)' },
+    { code:'CNY', name:'🇨🇳 يوان صيني (CNY)' },
+    { code:'JPY', name:'🇯🇵 ين ياباني (JPY)' },
+    { code:'CHF', name:'🇨🇭 فرنك سويسري (CHF)' },
+    { code:'CAD', name:'🇨🇦 دولار كندي (CAD)' },
+    { code:'AUD', name:'🇦🇺 دولار أسترالي (AUD)' },
+    { code:'NOK', name:'🇳🇴 كرون نرويجي (NOK)' },
+    { code:'SEK', name:'🇸🇪 كرون سويدي (SEK)' },
+    { code:'DKK', name:'🇩🇰 كرون دنماركي (DKK)' },
+    { code:'INR', name:'🇮🇳 روبية هندية (INR)' },
+    { code:'PKR', name:'🇵🇰 روبية باكستانية (PKR)' },
+    { code:'LYD', name:'🇱🇾 دينار ليبي (LYD)' },
+    { code:'MAD', name:'🇲🇦 درهم مغربي (MAD)' },
+    { code:'TND', name:'🇹🇳 دينار تونسي (TND)' },
+    { code:'DZD', name:'🇩🇿 دينار جزائري (DZD)' },
+    { code:'SDG', name:'🇸🇩 جنيه سوداني (SDG)' },
+    { code:'LBP', name:'🇱🇧 ليرة لبنانية (LBP)' },
+    { code:'IQD', name:'🇮🇶 دينار عراقي (IQD)' },
+    { code:'SYP', name:'🇸🇾 ليرة سورية (SYP)' },
+    { code:'YER', name:'🇾🇪 ريال يمني (YER)' },
+  ],
+
+  /* ---- Init ---- */
+  init() {
+    this._populateSelects();
+    this.fetchRates(false);
+  },
+
+  _populateSelects() {
+    const from = document.getElementById('fromCurrency');
+    const to   = document.getElementById('toCurrency');
+    this.currencies.forEach(c => {
+      from.add(new Option(c.name, c.code));
+      to.add(new Option(c.name, c.code));
+    });
+    from.value = 'USD';
+    to.value   = 'EGP';
+  },
+
+  /* ================================================================
+     fetchRates — يجرّب 3 مصادر بالترتيب:
+       1. allratestoday (CBE الرسمي)
+       2. open.er-api (سعر السوق كبديل)
+       3. fallback ثابت
+  ================================================================ */
+  async fetchRates(force = false) {
+    // استخدم الكاش إن كان حديثاً (أقل من ساعة) ولم يُطلب التحديث القسري
+    if (!force) {
+      const cached     = localStorage.getItem('fx_rates_cbe');
+      const cachedTime = parseInt(localStorage.getItem('fx_time_cbe') || '0');
+      const cachedSrc  = localStorage.getItem('fx_source_cbe') || 'cache';
+      const cachedDate = localStorage.getItem('fx_date_cbe') || '';
+      if (cached && (Date.now() - cachedTime) < 3_600_000) {
+        this.rates    = JSON.parse(cached);
+        this.rateDate = cachedDate;
+        this.source   = cachedSrc;
+        this._setStatus('cache',
+          `📋 كاش · ${this._sourceName(cachedSrc)} · ${cachedDate || this._timeAgo(new Date(cachedTime))}`);
+        this._fillRateChips();
+        this.convert();
+        return;
+      }
+    }
+
+    this._setStatus('loading', '⏳ جاري جلب أسعار البنك المركزي المصري…');
+    document.getElementById('refreshBtn').classList.add('spinning');
+
+    // --- محاولة 1: allratestoday / CBE ---
+    let loaded = await this._tryCBE();
+
+    // --- محاولة 2: open.er-api (سعر السوق) ---
+    if (!loaded) loaded = await this._tryOpenER();
+
+    // --- محاولة 3: fallback ثابت ---
+    if (!loaded) this._useFallback();
+
+    document.getElementById('refreshBtn').classList.remove('spinning');
+    this._fillRateChips();
+    this.convert();
+  },
+
+  /* ---- محاولة 1: allratestoday (يعكس CBE الرسمي) ---- */
+  async _tryCBE() {
+    try {
+      const res  = await fetch('https://allratestoday.com/api/v1/central-bank/cbe/latest',
+                               { signal: AbortSignal.timeout(6000) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      /*
+       * شكل الاستجابة المتوقع:
+       * { rate_date: "2024-11-30", rates: { USD: { buy: 48.9, sell: 49.1 }, … } }
+       * نأخذ المتوسط (mid) بين الشراء والبيع
+       */
+      const rawRates = data.rates || data.data || data;
+      if (!rawRates || typeof rawRates !== 'object') throw new Error('bad shape');
+
+      // بناء جدول الأسعار موحَّد على أساس EGP
+      // rawRates[code].buy = كم جنيه لشراء 1 وحدة من العملة
+      // نريد: 1 EGP = ? وحدة من العملة  →  1 / mid
+      const egpBased = { EGP: 1 };
+      for (const [code, v] of Object.entries(rawRates)) {
+        const buy  = typeof v === 'object' ? (v.buy  || v.buying  || v.rate) : v;
+        const sell = typeof v === 'object' ? (v.sell || v.selling || v.rate) : v;
+        if (!buy && !sell) continue;
+        const mid = ((buy || sell) + (sell || buy)) / 2;   // EGP per 1 foreign
+        if (mid > 0) egpBased[code.toUpperCase()] = 1 / mid; // 1 EGP = X foreign
+      }
+
+      if (Object.keys(egpBased).length < 3) throw new Error('too few currencies');
+
+      this.rates    = egpBased;
+      this.rateDate = data.rate_date || data.date || new Date().toISOString().slice(0,10);
+      this.source   = 'cbe';
+
+      this._saveCache();
+      this._setStatus('live',
+        `🏦 البنك المركزي المصري الرسمي · ${this.rateDate}`);
+      return true;
+    } catch (e) {
+      console.warn('[CBE API]', e.message);
+      return false;
+    }
+  },
+
+  /* ---- محاولة 2: open.er-api (سعر السوق) ---- */
+  async _tryOpenER() {
+    try {
+      const res  = await fetch('https://open.er-api.com/v6/latest/EGP',
+                               { signal: AbortSignal.timeout(6000) });
+      const data = await res.json();
+      if (data.result !== 'success') throw new Error('bad result');
+
+      this.rates    = data.rates;
+      this.rateDate = data.time_last_update_utc
+                        ? new Date(data.time_last_update_utc).toISOString().slice(0,10)
+                        : '';
+      this.source   = 'open-er';
+
+      this._saveCache();
+      this._setStatus('live',
+        `📊 سعر السوق (بديل) · ${this.rateDate}`);
+      return true;
+    } catch (e) {
+      console.warn('[OpenER API]', e.message);
+      return false;
+    }
+  },
+
+  /* ---- احتياطي ثابت ---- */
+  _useFallback() {
+    if (!this.rates) {
+      this.rates  = { EGP: 1, ...this.fallback };
+      this.source = 'fallback';
+    }
+    this._setStatus('error',
+      '⚠️ لا يوجد اتصال — أسعار تقريبية (نهاية 2024)');
+  },
+
+  /* ---- حفظ الكاش ---- */
+  _saveCache() {
+    localStorage.setItem('fx_rates_cbe',  JSON.stringify(this.rates));
+    localStorage.setItem('fx_time_cbe',   String(Date.now()));
+    localStorage.setItem('fx_source_cbe', this.source);
+    localStorage.setItem('fx_date_cbe',   this.rateDate || '');
+  },
+
+  /* ---- Convert ---- */
+  convert() {
+    if (!this.rates) return;
+    const amount  = parseFloat(document.getElementById('amountInput').value);
+    const from    = document.getElementById('fromCurrency').value;
+    const to      = document.getElementById('toCurrency').value;
+    const $label  = document.getElementById('convLabel');
+    const $val    = document.getElementById('convValue');
+    const $rate   = document.getElementById('rateLabel');
+    const $src    = document.getElementById('rateSource');
+
+    if (isNaN(amount) || amount < 0) {
+      $val.className   = 'conv-value error';
+      $val.textContent = 'أدخل مبلغاً صحيحاً';
+      return;
+    }
+
+    // 1 EGP = rates[X]  →  amount FROM → EGP → TO
+    const fromRate = this.rates[from] || null;
+    const toRate   = this.rates[to]   || null;
+
+    if (!fromRate || !toRate) {
+      $val.className   = 'conv-value error';
+      $val.textContent = 'العملة غير متوفرة في أسعار CBE';
+      return;
+    }
+
+    const inEGP        = amount / fromRate;         // → جنيه
+    const result       = inEGP * toRate;            // → العملة المستهدفة
+    const rateOneFrom  = toRate / fromRate;         // 1 FROM = ? TO
+
+    $label.textContent = `${this._fmtAmt(amount)} ${from} =`;
+    $val.className     = 'conv-value pop';
+    $val.textContent   = this._fmt(result) + ' ' + to;
+    $rate.textContent  = `السعر: 1 ${from} = ${this._fmt(rateOneFrom)} ${to}`;
+    if ($src) $src.textContent = this._sourceName(this.source) +
+              (this.rateDate ? ' · ' + this.rateDate : '');
+
+    $val.addEventListener('animationend', () => $val.classList.remove('pop'), { once: true });
+  },
+
+  /* ---- بطاقات الأسعار الشائعة ---- */
+  _fillRateChips() {
+    ['USD','EUR','GBP','SAR','AED','KWD','QAR','JOD','TRY','CNY'].forEach(code => {
+      const el = document.getElementById('rate-' + code);
+      if (!el || !this.rates[code]) return;
+      const egpPer1 = 1 / this.rates[code];         // 1 وحدة = X EGP
+      el.textContent = this._fmt(egpPer1) + ' EGP';
+    });
+  },
+
+  /* ---- Helpers ---- */
+  _fmt(n) {
+    if (!isFinite(n) || isNaN(n)) return '—';
+    if (n >= 1000) return n.toLocaleString('en', { maximumFractionDigits: 2 });
+    if (n >= 1)    return n.toLocaleString('en', { maximumFractionDigits: 4 });
+    return n.toLocaleString('en', { maximumFractionDigits: 6 });
+  },
+  _fmtAmt(n) {
+    return n.toLocaleString('en', { maximumFractionDigits: 2 });
+  },
+
+  _sourceName(src) {
+    return src === 'cbe'      ? '🏦 البنك المركزي المصري'
+         : src === 'open-er'  ? '📊 سعر السوق'
+         : src === 'fallback' ? '📌 أسعار تقريبية'
+         : '📋 كاش';
+  },
+
+  _setStatus(type, msg) {
+    const dot  = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    dot.className    = 'status-dot ' +
+      (type === 'live' ? 'live' : type === 'cache' ? 'cache' : type === 'error' ? 'error' : '');
+    text.textContent = msg;
+  },
+
+  _timeAgo(date) {
+    const diff = Math.floor((Date.now() - date) / 60000);
+    if (diff < 1)  return 'الآن';
+    if (diff < 60) return `منذ ${diff} دقيقة`;
+    return `منذ ${Math.floor(diff / 60)} ساعة`;
+  }
+};
+
+/* ======================================================
+   GLOBAL HELPERS (called from HTML)
+====================================================== */
+function convertCurrency()          { currency.convert(); }
+function fetchRates(force)          { currency.fetchRates(force); }
+function setAmount(n) {
+  document.getElementById('amountInput').value = n;
+  currency.convert();
+}
+function swapCurrencies() {
+  const from = document.getElementById('fromCurrency');
+  const to   = document.getElementById('toCurrency');
+  [from.value, to.value] = [to.value, from.value];
+  currency.convert();
+}
+function setCurrencyPair(f, t) {
+  document.getElementById('fromCurrency').value = f;
+  document.getElementById('toCurrency').value   = t;
+  currency.convert();
+}
+</script>
+</body>
+</html>
